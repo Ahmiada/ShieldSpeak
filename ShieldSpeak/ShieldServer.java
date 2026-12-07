@@ -1,30 +1,42 @@
-import java.net.ServerSocket;
+package ShieldSpeak;
+
+import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLServerSocketFactory;
+import java.io.IOException;
+import java.net.Socket;
 
 public class ShieldServer {
-    private ServerSocket serverSocket;
+    private static final int DEFAULT_PORT = 8080;
+    private static final String DEFAULT_PASSCODE = "AstonShield2026";
 
-    //Two constructors: A constructor with no parameters that defaults to port 8080, and a constructor that takes a port number as a parameter.
+    private final SSLServerSocket serverSocket;
+    private final String roomPasscode;
 
-    public ShieldServer() throws Exception {
-        this(8080); 
+    public ShieldServer() throws IOException {
+        this(DEFAULT_PORT, DEFAULT_PASSCODE);
     }
 
-    public ShieldServer(int port) throws Exception {
-        serverSocket = new ServerSocket(port);
-        System.out.println("ShieldServer started on port " + port);
+    public ShieldServer(int port) throws IOException {
+        this(port, DEFAULT_PASSCODE);
+    }
+
+    public ShieldServer(int port, String roomPasscode) throws IOException {
+        SSLServerSocketFactory ssf = (SSLServerSocketFactory) SSLServerSocketFactory.getDefault();
+        this.serverSocket = (SSLServerSocket) ssf.createServerSocket(port);
+        this.roomPasscode = roomPasscode;
+        System.out.println("Secure ShieldServer (TLS) started on port " + port);
     }
 
     public void start() {
-        while (true) {
+        while (!serverSocket.isClosed()) {
             try {
-                // Accept incoming connections
-                var clientSocket = serverSocket.accept();
-                System.out.println("New connection from " + clientSocket.getInetAddress());
-
-                // Handle the connection in a new thread
-                new Thread(new ShieldClientHandler(clientSocket)).start();
-            } catch (Exception e) {
-                System.err.println("Error accepting connection: " + e.getMessage());
+                Socket clientSocket = serverSocket.accept();
+                System.out.println("New secure connection from " + clientSocket.getInetAddress());
+                new Thread(new ShieldClientHandler(clientSocket, roomPasscode)).start();
+            } catch (IOException e) {
+                if (!serverSocket.isClosed()) {
+                    System.err.println("Error accepting secure connection: " + e.getMessage());
+                }
             }
         }
     }
@@ -35,20 +47,24 @@ public class ShieldServer {
                 serverSocket.close();
                 System.out.println("ShieldServer closed.");
             }
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (IOException e) {
             System.err.println("Error closing ShieldServer: " + e.getMessage());
         }
     }
 
     public static void main(String[] args) {
-        int port = 8080; // Default port
+        int port = DEFAULT_PORT;
+        String passcode = DEFAULT_PASSCODE;
+
         if (args.length > 0) {
             port = Integer.parseInt(args[0]);
         }
+        if (args.length > 1) {
+            passcode = args[1];
+        }
 
         try {
-            ShieldServer server = new ShieldServer(port);
+            ShieldServer server = new ShieldServer(port, passcode);
             server.start();
         } catch (Exception e) {
             System.err.println("Failed to start ShieldServer: " + e.getMessage());
